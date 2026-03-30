@@ -1,0 +1,332 @@
+var com_adswizz_synchro_register_VERSION = '2.0.16';
+var com_adswizz_synchro_debug = false;
+var com_adswizz_synchro_utils = (function () {
+    return {
+        /**
+         * @description
+         * Utility function.
+         * @param {Object} source
+         * @param {Object=} properties
+         * @returns {Object}
+         */
+        extendObject: function extendObject(source, properties) {
+            var defaultSource = source || {};
+            for (var property in properties) {
+                if (properties.hasOwnProperty(property)) {
+                    defaultSource[property] = properties[property];
+                }
+            }
+
+            return defaultSource;
+        },
+        /**
+         * @description
+         * Utility function.
+         * @param {Object} obj
+         * @returns {String}
+         */
+        toQueryParam: function toQueryParam(obj) {
+            var str = [];
+
+            for (var k in obj) {
+                if (obj.hasOwnProperty(k)) {
+                    str.push(
+                        encodeURIComponent(k) + '=' + encodeURIComponent(obj[k])
+                    );
+                }
+            }
+
+            return str.join('&');
+        },
+        /**
+         * @description
+         * Utility function.
+         * @param {Object} obj
+         * @returns {String}
+         */
+        toDOMAttributes: function toDOMAttributes(obj) {
+            var str = [];
+
+            for (var k in obj) {
+                if (obj.hasOwnProperty(k)) {
+                    str.push(k + '=' + obj[k]);
+                }
+            }
+
+            return str.join(' ');
+        }
+    };
+})();
+
+if (typeof com_adswizz_synchro_listenerid === 'undefined') {
+    var com_adswizz_synchro_listenerid; // exposes listenerID as a global variable
+}
+
+if (typeof com_adswizz_synchro_listnerid === 'undefined') {
+    var com_adswizz_synchro_listnerid = com_adswizz_synchro_listenerid;
+}
+
+function internal_com_adswizz_synchro_decorateUrl(url, useCompanion) {
+    var adChar;
+    var obj = window.com_adswizz_synchro_tags || {};
+    var _url = url.replace('http://', '');
+
+    obj.companionAds = useCompanion && true;
+
+    if (_url.indexOf("/") === -1) {
+        adChar = '/;?';
+    } else if (_url.lastIndexOf("/") === _url.length - 1) {
+        adChar = ';?';
+    } else if (_url.indexOf("?") !== -1) {
+        adChar = '&';
+    } else {
+        adChar = '?';
+    }
+
+    url += adChar + 'listenerid=' + com_adswizz_synchro_getListenerId();
+
+    if (com_adswizz_synchro_getTags(obj) !== '') {
+        var first = true;
+        var awParamValue = '';
+
+        for (var k in obj) {
+            if (obj.hasOwnProperty(k)) {
+                awParamValue += (!first ? ';' : '') + k + ":" + obj[k];
+                first = false;
+            }
+        }
+
+        url += '&awparams=' + encodeURIComponent(awParamValue);
+    }
+
+    return url;
+}
+
+function com_adswizz_synchro_decorateUrl(url) {
+    return internal_com_adswizz_synchro_decorateUrl(url, true);
+}
+
+function com_adswizz_synchro_decoratePlaylistUrl(url) {
+    return internal_com_adswizz_synchro_decorateUrl(url, false);
+}
+
+function com_adswizz_synchro_decoratePlaylists(name) {
+    if (name.length = 0) return;
+
+    var links = document.getElementsByName(name);
+
+    for (var i = 0; i < links.length; i++) {
+        var anchor = links.item(i);
+
+        try {
+            anchor.href = com_adswizz_synchro_decoratePlaylistUrl(anchor.href);
+        } catch (error) {
+            console.error('com_adswizz_synchro#decoratePlaylists', error);
+        }
+    }
+}
+
+function com_adswizz_synchro_readCookie(name) {
+    var nameEQ = name + '=';
+    var ca = document.cookie.split(';');
+    for (var i = 0; i < ca.length; i++) {
+        var c = ca[i];
+        while (c.charAt(0) == ' ') c = c.substring(1, c.length);
+        if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length, c.length);
+    }
+
+    return null;
+}
+
+function com_adswizz_synchro_getCookie() {
+    // this is the adswizz cookie on the client domain, used in the URL decoration
+    var cookie = com_adswizz_synchro_readCookie('adswizz_oaid');
+
+    if (cookie !== undefined && cookie !== '') {
+        com_adswizz_synchro_listenerid = new Date().getTime() + "_" + Math.random();
+        document.cookie = 'adswizz_oaid=' + com_adswizz_synchro_listenerid;
+    } else {
+        com_adswizz_synchro_listenerid = cookie;
+    }
+
+    return com_adswizz_synchro_listenerid;
+}
+
+/**
+ * For backwards compatibility reasons. Use #com_adswizz_synchro_getListenerId() instead.
+ */
+function com_adswizz_synchro_getListnerId() {
+    return com_adswizz_synchro_getListenerId();
+}
+
+/**
+ * Get the Adswizz ListenerID.
+ */
+function com_adswizz_synchro_getListenerId() {
+    if (com_adswizz_synchro_listenerid !== undefined && com_adswizz_synchro_listenerid !== '') {
+        return com_adswizz_synchro_listenerid;
+    }
+
+    return com_adswizz_synchro_getCookie();
+}
+
+function com_adswizz_synchro_getTags(obj) {
+    var value = '';
+    var separator = '';
+
+    for (var k in obj) {
+        if (obj.hasOwnProperty(k)) {
+            value += separator + k + "=" + obj[k];
+            separator = "&";
+        }
+    }
+
+    return encodeURIComponent(value);
+}
+
+function com_adswizz_synchro_write_iframeAd(obj) {
+    var iframeName = 'adswizz_synchro_iframe';
+    var cacheBuster = iframeName + Math.random();
+    var iframeAttributes = com_adswizz_synchro_utils.toDOMAttributes({
+        name: iframeName,
+        width: obj.width,
+        height: obj.height,
+        framespacing: 0,
+        frameborder: 0,
+        allowtransparency: true,
+        frameborder: 'yes',
+        scrolling: 'no',
+        src: '//synchrobox.adswizz.com/synchroIframe.php?' + com_adswizz_synchro_utils.toQueryParam(
+            com_adswizz_synchro_utils.extendObject(obj, {
+                cb: cacheBuster,
+                debug: com_adswizz_synchro_debug,
+                listenerId: com_adswizz_synchro_getListenerId(),
+                tags: com_adswizz_synchro_getTags(this['com_adswizz_synchro_tags']),
+                'aw_0_req.gdpr': (typeof aw_0_req_gdpr !== 'undefined' && aw_0_req_gdpr === true),
+                isStagingTest: (typeof com_adswizz_synchro_isStagingTest !== 'undefined' && com_adswizz_synchro_isStagingTest === true)
+            })
+        )
+    });
+
+    return document.write("<iframe " + iframeAttributes + "></iframe>");
+}
+
+/**
+ * @description
+ * Injects an iframe which connects to our synchroscript delivery engine.
+ */
+function com_adswizz_synchro_sync_iframe() {
+    var awIframe;
+    var documentBodyRef = document.body;
+
+    if (documentBodyRef) {
+        awIframe = document.createElement('iframe');
+        awIframe.style.display = 'none';
+        awIframe.width = '0px';
+        awIframe.height = '0px';
+        awIframe.src = '//synchroscript.deliveryengine.adswizz.com/www/delivery/afr.php?' + com_adswizz_synchro_utils.toQueryParam({
+            zoneid: 9,
+            'aw_0_req.gdpr': (typeof aw_0_req_gdpr !== 'undefined' && aw_0_req_gdpr === true)
+        });
+
+        documentBodyRef.appendChild(awIframe);
+        document.dispatchEvent(new Event('AwFrameRendered'));
+    }
+}
+
+/**
+ * @private
+ * @description
+ * Utility fn. Waits for DOM to be ready and then calls the arg `fn`.
+ * @param {Function} synchroSyncIframe
+ */
+(function _domContentLoaded(synchroSyncIframe) {
+    // check if document is already loaded
+    if (document.readyState === 'complete') {
+        setTimeout(DOMContentLoaded, 1);
+    } else {
+        // Works for modern browsers and >=IE9
+        if (typeof document.addEventListener === 'function') {
+            document.addEventListener('DOMContentLoaded', DOMContentLoaded);
+        } else {
+            // fallback for  IE <= 8
+            document.attachEvent('onreadystatechange', onReadyStateChangeHandler);
+        }
+
+        _addWindowLoadEvent(DOMContentLoaded);
+    }
+
+    /**
+     * @description
+     * - Fallback to window load event for older browsers.
+     * - For new browsers load event will be called last (callback was already executed) will not have any impact.
+     * @private
+     * @param {Function} eventHandlerFn
+     */
+    function _addWindowLoadEvent(eventHandlerFn) {
+        var oldonload = window.onload;
+
+        if (typeof window.onload !== 'function') {
+            window.onload = eventHandlerFn;
+        } else {
+            window.onload = function () {
+                if (oldonload) {
+                    oldonload();
+                }
+
+                if (typeof eventHandlerFn === 'function') {
+                    eventHandlerFn();
+                }
+            }
+        }
+    }
+
+    //Make sure that the provided `synchroSyncIframe` is called only once
+    function DOMContentLoaded() {
+        if (!DOMContentLoaded.wasCalled) {
+            DOMContentLoaded.wasCalled = true;
+
+            if (typeof synchroSyncIframe === 'function') {
+                synchroSyncIframe();
+            }
+        }
+    }
+
+    function onReadyStateChangeHandler() {
+        if (document.readyState === 'interactive') {
+            document.detachEvent('onreadystatechange', onReadyStateChangeHandler);
+            DOMContentLoaded();
+        }
+    }
+}(com_adswizz_synchro_sync_iframe));
+…Ð=DÌ£      iÂ±iiÂ±iIO©3iË¬®   a    O^partitionKey=%28https%2Csoundcloud.com%29,:https://cdn.adswizz.com/adswizz/js/SynchroClient2.js strongly-framed 1 security-info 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 request-method GET response-head HTTP/3 200 
+content-type: application/javascript
+content-length: 9187
+age: 16187
+last-modified: Tue, 15 Sep 2020 06:28:38 GMT
+accept-ranges: bytes
+server: AmazonS3
+date: Tue, 24 Mar 2026 11:14:55 GMT
+etag: "3a38a4c45e3aa46a58e390f0b0baebfd"
+x-cache: Hit from cloudfront
+via: 1.1 3c0c0202765b2b7b973e2ad3371dd028.cloudfront.net (CloudFront)
+x-amz-cf-pop: LAX50-P2
+alt-svc: h3=":443"; ma=86400
+vary: Origin
+x-amz-cf-id: b-ZKLPnmwc-xOseL8JHQ7WtfIQiczO3dQdtFBhYQPiXq1UU9cJabCQ==
+X-Firefox-Http3: h3
+ original-response-headers content-type: application/javascript
+content-length: 9187
+age: 16187
+last-modified: Tue, 15 Sep 2020 06:28:38 GMT
+accept-ranges: bytes
+server: AmazonS3
+date: Tue, 24 Mar 2026 11:14:55 GMT
+etag: "3a38a4c45e3aa46a58e390f0b0baebfd"
+x-cache: Hit from cloudfront
+via: 1.1 3c0c0202765b2b7b973e2ad3371dd028.cloudfront.net (CloudFront)
+x-amz-cf-pop: LAX50-P2
+alt-svc: h3=":443"; ma=86400
+vary: Origin
+x-amz-cf-id: b-ZKLPnmwc-xOseL8JHQ7WtfIQiczO3dQdtFBhYQPiXq1UU9cJabCQ==
+ ctid 2 net-response-time-onstart 284 net-response-time-onstop 286   #ã
